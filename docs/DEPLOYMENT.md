@@ -42,3 +42,7 @@ Rollback: stop the server, restore the backup file (see `BACKUP-RECOVERY.md`); t
 
 ## HTTPS
 Render and Vercel provide HTTPS certificates automatically. Service workers, installation and camera scanning require HTTPS (or `localhost`).
+
+## Vercel prototype / demo mode (temporary data!)
+`api/index.js` + `vercel.json` run the whole app as one Vercel serverless function. Vercel's disk is temporary: the SQLite file is in `/tmp` and is erased on every cold start and redeploy. **Everything entered is lost.** Use it only to demo screens. Real shops: Render with a persistent disk. Supabase/Postgres is not wired in (see SUPABASE.md).
+Vercel settings: Framework Preset **Other**, Root Directory `./`, Build Command empty. Environment variables (required, choose your own values): `ADMIN_USER`, `ADMIN_PASS`, `OWNER_USER`, `OWNER_PASS`, `BUSINESS`. The accounts are created automatically on each cold start.
