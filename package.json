@@ -1,0 +1,29 @@
+{
+  "name": "mobipos-server",
+  "version": "4.1.0",
+  "description": "MobiPOS backend: Express + built-in SQLite, REST API with login, roles and double-entry ledger",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node seed.js",
+    "test": "node --test --test-timeout=60000 test/*.test.js",
+    "vendor:init": "node vendor-init.js",
+    "build": "node scripts/build.js",
+    "e2e:offline": "node scripts/e2e-offline.js",
+    "e2e:responsive": "node scripts/e2e-responsive.js",
+    "e2e:inventory": "node scripts/e2e-inventory.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.2",
+    "pdf-lib": "^1.17.1"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}
