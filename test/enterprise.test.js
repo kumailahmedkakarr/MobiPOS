@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path');
-const {createApp}=require('../src/app'),bcrypt=require('bcryptjs'),{DatabaseSync}=require('node:sqlite');
+const {createApp}=require('../src/app'),bcrypt=require('bcryptjs');
 let base,srv,E={};
 const call=async(p,m='GET',b,tok)=>{const r=await fetch(base+'/api'+p,{method:m,headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}return{s:r.status,j}};
 const PW='Zx-secret-4471',PW2='Brand-new-9920';
@@ -179,7 +179,7 @@ test('Stock transfers keep quantities and books accurate; only owners move stock
  assert.equal(a2.stockValue-sb2.stockValue,40000);assert.equal(a1.stockValue,sb1.stockValue);
  assert.equal((await call('/transfers','POST',{imei:imei(50),to:E.b2},E.owner)).s,400);                           // already there
  const s2=(await call('/state','GET',null,E.m2.tok)).j;assert.ok(s2.devices.some(d=>d.imei===imei(50)));assert.ok(!(await call('/state','GET',null,E.m1.tok)).j.devices.some(d=>d.imei===imei(50)));
- let D=0,C=0;E.db.prepare('SELECT dr,cr FROM journal_lines').all().forEach(l=>{D+=l.dr;C+=l.cr});assert.equal(D,C);
+ let D=0,C=0;(await E.db.q('SELECT dr,cr FROM journal_lines')).forEach(l=>{D+=l.dr;C+=l.cr});assert.equal(D,C);
  const log=(await call('/transfers','GET',null,E.owner)).j;assert.ok(log.some(t=>t.imei===imei(50)&&t.from===E.b1&&t.to===E.b2));
  assert.equal((await call('/transfers','GET',null,E.m3.tok)).j.length,0);                                          // other branches cannot see it
  assert.equal((await call('/transfers','POST',{imei:imei(50),to:E.b1},E.m2.tok)).s,403);                           // manager cannot send stock out of own branch
@@ -194,7 +194,7 @@ test('Super Admin / owner see every branch; branch summaries and permissions of 
  assert.equal((await call('/state','GET',null,E.m1.tok)).j.branches[0].address,'New address');
  assert.equal((await call('/branches/'+E.b1,'PUT',{name:''},E.admin)).s,400);
  const ms=(await call('/summary','GET',null,E.m1.tok)).j;assert.ok(ms.expenses!==undefined&&ms.profit!==undefined);assert.ok(ms.salesTotal>=50000);                 // manager sees own branch profit
- assert.ok(E.db.prepare("SELECT COUNT(*) n FROM audit WHERE action='employee_create'").get().n>=12);
+ assert.ok((await E.db.one("SELECT COUNT(*) n FROM audit WHERE action='employee_create'")).n>=12);
  const h=(await call('/employees/'+E.m1.id+'/history','GET',null,E.admin)).j;assert.ok(h.some(x=>x.action==='login'));                                 // login history
  const own=(await call('/employees/'+E.m1.id+'/history','GET',null,E.m1.tok)).j;assert.ok(own.length>0);
 });
@@ -214,20 +214,3 @@ test('Branding: extended settings validate, persist across restart, and branch u
  s2.close();a2.db.close();fs.rmSync(file,{force:true});fs.rmSync(file+'.secret',{force:true});
 });
 
-test('Migration: an existing database from before this upgrade keeps all its records and still works',async()=>{
- const file=path.join(os.tmpdir(),'mobipos-old-'+Date.now()+'.db'),old=new DatabaseSync(file);
- old.exec(fs.readFileSync(path.join(__dirname,'old-schema.sql'),'utf8'));
- old.prepare("INSERT INTO branches(id,name) VALUES('b0','Main branch')").run();
- old.prepare("INSERT INTO users(id,name,username,pass_hash,role,branch_id) VALUES('u1','Boss','oldboss',?,'owner','b0')").run(bcrypt.hashSync('Old-pass-2210',10));
- old.prepare("INSERT INTO users(id,name,username,pass_hash,role,branch_id) VALUES('u2','Cash','oldcash',?,'cashier','b0')").run(bcrypt.hashSync('Old-pass-3321',10));
- old.prepare("INSERT INTO devices(id,brand,model,storage,imei,cost,price,wprice,branch_id,bought_at) VALUES('d1','Apple','iPhone','4/128','350000000000099',100000,120000,0,'b0',1)").run();
- old.close();
- const a=createApp({dbFile:file}),s=a.app.listen(0),b='http://localhost:'+s.address().port,c=async(p,m,body,t)=>{const r=await fetch(b+'/api'+p,{method:m||'GET',headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})},body:body?JSON.stringify(body):undefined});return{s:r.status,j:await r.json().catch(()=>({}))}};
- assert.equal((await c('/status')).j.configured,true);
- const o=(await c('/login','POST',{username:'oldboss',password:'Old-pass-2210'}));assert.equal(o.s,200);assert.equal(o.j.must_change,false);
- const st=(await c('/state','GET',null,o.j.token)).j;assert.equal(st.devices.length,1);assert.equal(st.devices[0].cost,100000);assert.equal(st.branches[0].active,true);
- const k=(await c('/login','POST',{username:'oldcash',password:'Old-pass-3321'})).j.token;const ks=(await c('/state','GET',null,k)).j;assert.equal(ks.devices[0].cost,undefined);   // old cashier now has no cost access
- assert.equal((await c('/sales','POST',{items:[{id:'d1',price:120000}],pay:'cash'},k)).s,200);
- assert.equal((await c('/attendance/check-in','POST',{},k)).s,200);
- s.close();a.db.close();fs.rmSync(file,{force:true});fs.rmSync(file+'.secret',{force:true});
-});

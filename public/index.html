@@ -680,7 +680,7 @@ Object.assign(IP,{clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
 Object.assign(UR,{"Attendance":"حاضری","Employees":"ملازمین","Branches":"برانچیں","Team":"ٹیم","Add employee":"ملازم شامل کریں","Add branch":"برانچ شامل کریں","Check in":"چیک اِن","Check out":"چیک آؤٹ","Permissions":"اجازتیں","Reset password":"پاس ورڈ ری سیٹ","Suspend":"معطل کریں","Activate":"فعال کریں","Active":"فعال","Suspended":"معطل","Role":"کردار","Branch":"برانچ","Save":"محفوظ کریں","Edit":"ترمیم","History":"تاریخچہ","Present today":"آج حاضر","Branch dashboard":"برانچ ڈیش بورڈ","Daily sales":"روزانہ فروخت","Compare branches":"برانچوں کا موازنہ","Software customization":"سافٹ ویئر حسبِ ضرورت","Live preview":"براہِ راست پیش نظارہ","Reset to default":"ڈیفالٹ پر واپس","Security":"سیکیورٹی"});
 /* data helpers */
 const X={},XS={};
-function need(k,path){if(!XS[k]){XS[k]=1;api(path).then(r=>{X[k]=r;XS[k]=2;if(ME)render()}).catch(e=>{XS[k]=2;if(ME){toast(e.message);render()}})}return X[k]}
+function need(k,path){if(!XS[k]){XS[k]=1;const t0=TOK;api(path).then(r=>{if(t0!==TOK)return;/* answer for a previous sign-in: never show it to the next user */X[k]=r;XS[k]=2;if(ME)render()}).catch(e=>{if(t0!==TOK)return;XS[k]=2;if(ME){toast(e.message);render()}})}return X[k]}
 async function ens(k,path){if(!X[k]){X[k]=await api(path);XS[k]=2}return X[k]}
 const xr=()=>{for(const z in XS)delete XS[z]};
 async function mut(p,m,b,msg){const r=await act(p,m,b,msg);if(r)xr();return r}

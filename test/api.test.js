@@ -89,12 +89,12 @@ test('branch isolation: other branch cannot see or sell stock',async()=>{
  assert.equal((await call('/transfers','POST',{imei:d.imei,to:T.B},T.owner)).s,200);
  assert.equal((await call('/state','GET',null,T.cashB)).j.devices.length,1);
 });
-test('journal and audit are append-only; backup is a real SQLite file',async()=>{
- assert.throws(()=>db.prepare('UPDATE journal SET note=?').run('x'),/append-only/);
- assert.throws(()=>db.prepare('DELETE FROM journal_lines').run(),/append-only/);
- assert.throws(()=>db.prepare('DELETE FROM audit').run(),/append-only/);
+test('journal and audit are append-only; backup is a JSON export without password hashes',async()=>{
+ await assert.rejects(async()=>(await db.run('UPDATE journal SET note=?','x')),/append-only/);
+ await assert.rejects(async()=>(await db.run('DELETE FROM journal_lines')),/append-only/);
+ await assert.rejects(async()=>(await db.run('DELETE FROM audit')),/append-only/);
  const r=await fetch(base+'/api/backup',{headers:{Authorization:'Bearer '+T.owner}});assert.equal(r.status,200);
- assert.equal(Buffer.from(await r.arrayBuffer()).subarray(0,15).toString(),'SQLite format 3');
+ const bk=JSON.parse(Buffer.from(await r.arrayBuffer()).toString());assert.ok(bk.tables&&bk.tables.sales,'tables exported');assert.ok(!JSON.stringify(bk).includes('pass_hash'),'no password hashes');
  assert.ok((await call('/audit','GET',null,T.admin)).j.length>5);
 });
 

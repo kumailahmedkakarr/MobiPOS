@@ -60,34 +60,34 @@ function install({app,auth,q,one,run,audit,has,scopeOf,inScope,bad,getBrand,cfg,
  const tzFmt=tz=>{const o={timeZone:tz||'Asia/Karachi'};try{new Intl.DateTimeFormat('en-GB',o)}catch(e){o.timeZone='Asia/Karachi'}return{d:t=>new Intl.DateTimeFormat('en-GB',{...o,day:'2-digit',month:'2-digit',year:'numeric'}).format(t),t:t=>new Intl.DateTimeFormat('en-GB',{...o,hour:'2-digit',minute:'2-digit',hour12:false}).format(t)}};
  const PAYL={cash:'Cash',bank:'Bank transfer',ep:'Easypaisa',jc:'JazzCash'};
  const logoOf=b=>{const m=/^data:image\/(png|jpeg);base64,(.+)$/.exec(b.logoImg||'');return m?{logo:Buffer.from(m[2],'base64'),logoType:m[1]==='png'?'png':'jpg'}:{}};
- const prefsOf=()=>{const s=scan();return{...s.rcpt,width:s.receipt}};
- const shopOf=(br)=>{const c=cfg(),b=getBrand();return{name:(b.biz||c.name||'Shop'),addr:(br&&br.address)||c.addr||'',phone:(br&&br.phone)||c.phone||'',ntn:c.ntn||''}};
- const footOf=(br)=>{const c=cfg(),b=getBrand();return[c.foot,br&&br.note,b.invnote].filter(Boolean)};
- function dataFor(sale,copy){
-  const br=one('SELECT * FROM branches WHERE id=?',sale.branch_id),b=getBrand(),f=tzFmt(b.tz),s=scan(),rc=s.rcpt;
-  const its=q('SELECT si.price,si.ret,d.* FROM sale_items si JOIN devices d ON d.id=si.device_id WHERE si.sale_id=? ORDER BY si.id',sale.id);
-  const lns=q('SELECT sl.qty,sl.price,sl.ret_qty,p.name,p.sku FROM sale_lines sl JOIN products p ON p.id=sl.product_id WHERE sl.sale_id=? ORDER BY sl.id',sale.id);
-  const us=sale.user_id?one('SELECT name FROM users WHERE id=?',sale.user_id):null;
+ const prefsOf=async ()=>{const s=await scan();return{...s.rcpt,width:s.receipt}};
+ const shopOf=async (br)=>{const c=await cfg(),b=await getBrand();return{name:(b.biz||c.name||'Shop'),addr:(br&&br.address)||c.addr||'',phone:(br&&br.phone)||c.phone||'',ntn:c.ntn||''}};
+ const footOf=async (br)=>{const c=await cfg(),b=await getBrand();return[c.foot,br&&br.note,b.invnote].filter(Boolean)};
+ async function dataFor(sale,copy){
+  const br=await one('SELECT * FROM branches WHERE id=?',sale.branch_id),b=await getBrand(),f=tzFmt(b.tz),s=await scan(),rc=s.rcpt;
+  const its=await q('SELECT si.price,si.ret,d.* FROM sale_items si JOIN devices d ON d.id=si.device_id WHERE si.sale_id=? ORDER BY si.id',sale.id);
+  const lns=await q('SELECT sl.qty,sl.price,sl.ret_qty,p.name,p.sku FROM sale_lines sl JOIN products p ON p.id=sl.product_id WHERE sl.sale_id=? ORDER BY sl.id',sale.id);
+  const us=sale.user_id?await one('SELECT name FROM users WHERE id=?',sale.user_id):null;
   const items=its.map(d=>({name:[(d.model||'').toLowerCase().startsWith((d.brand||'').toLowerCase())?'':d.brand,d.model,d.variant].filter(Boolean).join(' ')+(d.ret?' (returned)':''),price:d.price,detail:[[d.ram,d.storage,d.color].filter(Boolean).join(' / '),rc.imei?'IMEI: '+d.imei:'',rc.imei&&d.imei2?'IMEI2: '+d.imei2:'',rc.serial!==false&&d.serial?'S/N: '+d.serial:''].filter(Boolean)}));
   const warranty=rc.warranty?its.map(d=>{let w=null;try{w=d.war?JSON.parse(d.war):null}catch(e){}return w&&w.m?[d.model+': '+w.m+' month'+(w.m>1?'s':'')+' '+w.type+' warranty, until '+f.d(w.exp)]:null}).filter(Boolean).map(x=>x[0]):[];
   const pm=JSON.parse(sale.pays||'{}'),rf=JSON.parse(sale.refs||'{}'),pays=Object.keys(pm).filter(k=>pm[k]>0).map(k=>[k==='oth'?(s.otherPay||'Other'):PAYL[k]||k,pm[k],rf[k]||'',k!=='cash']);
-  return{shop:shopOf(br),sale:{no:sale.no,date:f.d(sale.at),time:f.t(sale.at),cashier:us&&us.name,customer:sale.cust,disc:sale.disc||0,tax:sale.tax||0,trate:sale.trate||0,taxName:s.taxName||'Tax',total:sale.total,paid:sale.paid,due:sale.due},
-   items,lines:lns.map(l=>({name:l.name,qty:l.qty,price:l.price,sku:l.sku})),pays:pays.length?pays:[[sale.pay==='credit'?'Credit':'Cash',sale.paid,'',false]],warranty,foot:footOf(br),copy,...(rc.logo!==false?logoOf(b):{})};
+  return{shop:await shopOf(br),sale:{no:sale.no,date:f.d(sale.at),time:f.t(sale.at),cashier:us&&us.name,customer:sale.cust,disc:sale.disc||0,tax:sale.tax||0,trate:sale.trate||0,taxName:s.taxName||'Tax',total:sale.total,paid:sale.paid,due:sale.due},
+   items,lines:lns.map(l=>({name:l.name,qty:l.qty,price:l.price,sku:l.sku})),pays:pays.length?pays:[[sale.pay==='credit'?'Credit':'Cash',sale.paid,'',false]],warranty,foot:await footOf(br),copy,...(rc.logo!==false?logoOf(b):{})};
  }
- const widthOf=r=>{const w=String(r.query.w||prefsOf().width||'80');if(!['58','80'].includes(w))bad('Receipt width must be 58 or 80');return Number(w)};
+ const widthOf=async r=>{const w=String(r.query.w||(await prefsOf()).width||'80');if(!['58','80'].includes(w))bad('Receipt width must be 58 or 80');return Number(w)};
  const send=(res,out,name,dl)=>{res.set({'Content-Type':'application/pdf','Content-Disposition':(dl?'attachment':'inline')+'; filename="'+name+'"','X-Receipt-Width-Mm':String(out.width),'X-Receipt-Height-Pt':String(Math.round(out.pageHeight*100)/100),'Cache-Control':'no-store'});res.send(Buffer.from(out.bytes))};
  const can=u=>['sell','customers','payment','financials','return'].some(k=>has(u,k));
 
  app.get('/api/sales/:id/receipt.pdf',auth,async(req,res,next)=>{try{const u=req.user;if(!can(u))bad('Your role is not allowed to do this',403);
-  const sale=one('SELECT * FROM sales WHERE id=?',req.params.id);if(!sale)bad('Sale not found',404);if(!inScope(u,sale.branch_id))bad('You do not have access to that branch',403);
-  const w=widthOf(req);let copy=null;if(req.query.copy==='1'){const n=one("SELECT COUNT(*) n FROM audit WHERE action='receipt_reprint' AND detail LIKE ?",'%"no":"'+sale.no+'"%').n+1;
-   copy={n,at:(tzFmt(getBrand().tz).d(Date.now())+' '+tzFmt(getBrand().tz).t(Date.now())),by:u.name};audit(u,'receipt_reprint',{no:sale.no,width:w,copy:n})}
-  const out=await build(dataFor(sale,copy),prefsOf(),w);send(res,out,sale.no+'-'+w+'mm.pdf',req.query.download==='1')}catch(e){next(e)}});
- app.get('/api/receipt/sample.pdf',auth,async(req,res,next)=>{try{const u=req.user;if(!(has(u,'*')||has(u,'sell')))bad('Your role is not allowed to do this',403);const w=widthOf(req),b=getBrand(),f=tzFmt(b.tz),now=Date.now(),s=scan();
+  const sale=await one('SELECT * FROM sales WHERE id=?',req.params.id);if(!sale)bad('Sale not found',404);if(!await inScope(u,sale.branch_id))bad('You do not have access to that branch',403);
+  const w=await widthOf(req);let copy=null;if(req.query.copy==='1'){const n=(await one("SELECT COUNT(*) n FROM audit WHERE action='receipt_reprint' AND detail LIKE ?",'%"no":"'+sale.no+'"%')).n+1;
+   copy={n,at:(tzFmt((await getBrand()).tz).d(Date.now())+' '+tzFmt((await getBrand()).tz).t(Date.now())),by:u.name};await audit(u,'receipt_reprint',{no:sale.no,width:w,copy:n})}
+  const out=await build(await dataFor(sale,copy),await prefsOf(),w);send(res,out,sale.no+'-'+w+'mm.pdf',req.query.download==='1')}catch(e){next(e)}});
+ app.get('/api/receipt/sample.pdf',auth,async(req,res,next)=>{try{const u=req.user;if(!(has(u,'*')||has(u,'sell')))bad('Your role is not allowed to do this',403);const w=await widthOf(req),b=await getBrand(),f=tzFmt(b.tz),now=Date.now(),s=await scan();
   /* a clearly labelled sample built from the real shop settings; the items are placeholders and no sale exists */
-  const data={shop:shopOf(null),sale:{no:'SAMPLE-0001',date:f.d(now),time:f.t(now),cashier:u.name,customer:'Sample Customer',disc:2000,tax:0,trate:0,taxName:s.taxName||'Tax',total:118000,paid:100000,due:18000},
-   items:[{name:'Sample Brand Model X Pro',price:120000,detail:['8GB / 256GB / Black','IMEI: 350000000000000','S/N: SAMPLE12345']}],lines:[{name:'Sample tempered glass',qty:1,price:0,sku:'SAMPLE'}].filter(x=>false),pays:[['Cash',70000,'',false],['Easypaisa',30000,'TXN-SAMPLE',true]],warranty:s.rcpt.warranty?['Model X Pro: 12 months Shop warranty, until '+f.d(now+365*864e5)]:[],foot:footOf(null),copy:null,sample:true,...(s.rcpt.logo!==false?logoOf(b):{})};
-  const out=await build(data,prefsOf(),w);send(res,out,'sample-'+w+'mm.pdf',req.query.download==='1')}catch(e){next(e)}});
+  const data={shop:await shopOf(null),sale:{no:'SAMPLE-0001',date:f.d(now),time:f.t(now),cashier:u.name,customer:'Sample Customer',disc:2000,tax:0,trate:0,taxName:s.taxName||'Tax',total:118000,paid:100000,due:18000},
+   items:[{name:'Sample Brand Model X Pro',price:120000,detail:['8GB / 256GB / Black','IMEI: 350000000000000','S/N: SAMPLE12345']}],lines:[{name:'Sample tempered glass',qty:1,price:0,sku:'SAMPLE'}].filter(x=>false),pays:[['Cash',70000,'',false],['Easypaisa',30000,'TXN-SAMPLE',true]],warranty:s.rcpt.warranty?['Model X Pro: 12 months Shop warranty, until '+f.d(now+365*864e5)]:[],foot:await footOf(null),copy:null,sample:true,...(s.rcpt.logo!==false?logoOf(b):{})};
+  const out=await build(data,await prefsOf(),w);send(res,out,'sample-'+w+'mm.pdf',req.query.download==='1')}catch(e){next(e)}});
  return{build};
 }
 module.exports={install,build,ENC};

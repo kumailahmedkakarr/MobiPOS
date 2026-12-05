@@ -69,7 +69,7 @@ test('stock receive, adjust and returns restock and reverse tax',async()=>{
  assert.equal((await call('/returns','POST',{device:(await call('/scan/350000000000001','GET',null,T.owner)).j.device.id},T.owner)).s,200);const s3=await bal();assert.equal(s3.d,s3.c);
 });
 test('database refuses negative stock even if the API were bypassed',async()=>{
- const a=createApp({dbFile:':memory:'});assert.throws(()=>a.db.prepare("INSERT INTO products(id,sku,barcode,name,price) VALUES('p','S','1234567','n',5)").run()&&a.db.prepare("INSERT INTO stock(product_id,branch_id,qty) VALUES('p','b',-1)").run());
+ const a=createApp({dbFile:':memory:'});await a.ready;await a.db.txn(()=>a.db.run("INSERT INTO branches(id,name) VALUES('b','B')"),'system')();await a.db.run("INSERT INTO products(id,sku,barcode,name,price) VALUES('p','S','1234567','n',5)");await assert.rejects(()=>a.db.run("INSERT INTO stock(product_id,branch_id,qty) VALUES('p','b',-1)"));
 });
 test('settings: validated and Super Admin only',async()=>{
  assert.equal((await call('/scan-settings','PUT',{formats:['nonsense']},T.admin)).s,400);assert.equal((await call('/scan-settings','PUT',{dupMs:5},T.admin)).s,400);assert.equal((await call('/scan-settings','PUT',{tax:200},T.admin)).s,400);

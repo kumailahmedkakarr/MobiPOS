@@ -1,9 +1,12 @@
 # MobiPOS Server (Backend + Web App)
 
+> **v5.0 - PostgreSQL.** The app now runs on Supabase PostgreSQL (see `docs/SUPABASE.md`, `docs/DEPLOYMENT.md`). Single-shop only: the multi-customer vendor platform, per-customer SQLite files, `DATA_DIR`, file backups and the `vendor:init` command described further down belong to the earlier SQLite design and are kept only under `legacy-sqlite/` (not run, not tested).
+
+
 Offline-first mobile shop POS. The web page is served by a small server you run on **one computer in the shop**.
 Other computers and phones on the same Wi-Fi/LAN open it in a browser. No internet is needed for sales.
 
-Stack: Node.js + Express + SQLite built into Node (one database file, nothing native to compile). Login with roles, server-side validation, double-entry ledger.
+Stack: Node.js + Express + PostgreSQL (Supabase). See docs/SUPABASE.md for connection strings, `npm run migrate` and Vercel setup. Login with roles, server-side validation, double-entry ledger.
 
 ## 1. Install (once)
 1. Install Node.js 22.13 or newer (the current LTS is best) from https://nodejs.org

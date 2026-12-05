@@ -1,12 +1,11 @@
-# Render Blueprint for the MobiPOS backend (Node + SQLite file).
-# SQLite needs a PERSISTENT DISK, and disks are only available on paid instance types.
-# On the free plan the filesystem is wiped on every deploy/restart, so shop data would be lost: do not use the free plan.
+# Render Blueprint for the MobiPOS backend (Node + Supabase PostgreSQL). No disk needed: all state is in the database.
+# Set DATABASE_URL, DIRECT_URL and JWT_SECRET in the dashboard (sync: false = you enter them; they are never in git).
 services:
   - type: web
     name: mobipos
     runtime: node
-    plan: starter
-    buildCommand: npm ci --omit=dev && npm run build
+    plan: free
+    buildCommand: npm ci --omit=dev && npm run build && npm run migrate
     startCommand: npm start
     healthCheckPath: /healthz
     autoDeploy: true
@@ -15,19 +14,11 @@ services:
         value: "22"
       - key: NODE_ENV
         value: production
-      - key: DATA_DIR
-        value: /var/data
       - key: TRUST_PROXY
         value: "1"
-      - key: ROOT_TENANT
-        value: default
-      - key: BACKUP_EVERY_HOURS
-        value: "24"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: VENDOR_JWT_SECRET
-        generateValue: true
-    disk:
-      name: mobipos-data
-      mountPath: /var/data
-      sizeGB: 5

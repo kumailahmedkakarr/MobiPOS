@@ -14,7 +14,7 @@ test('Settings hub and role dashboards, in the real page against the real server
  const html=fs.readFileSync(path.join(__dirname,'..','public','index.html'),'utf8'),errs=[];
  const dom=new JSDOM(html,{url:base+'/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.confirm=()=>true;w.fetch=(u,o)=>fetch(new URL(u,base),o);Object.defineProperty(w,'crypto',{value:require('crypto').webcrypto});w.URL.createObjectURL=()=>'blob:x';w.print=()=>{w.__printed=(w.__printed||0)+1};w.addEventListener('error',e=>errs.push(e.message))}});
  const w=dom.window,$=s=>w.document.querySelector(s),ev=c=>w.eval(c);
- const as=async t=>{await wait(()=>ev('typeof boot')==='function');ev('logout&&0');await ev('(async()=>{TOK="'+t+'";LS.setItem("mobipos.tok",TOK);document.getElementById("auth").style.display="none";await load();tab="dash";render()})()');await wait(()=>ev('ME')&&$('#m').innerHTML.length>200);await new Promise(r=>setTimeout(r,200))};
+ const as=async t=>{await wait(()=>ev('typeof boot')==='function');ev('logout&&0');await ev('(async()=>{ME=null;for(const k of Object.keys(X))delete X[k];xr();TOK="'+t+'";LS.setItem("mobipos.tok",TOK);document.getElementById("auth").style.display="none";await load();tab="dash";render()})()');await wait(()=>ev('ME')&&$('#m').innerHTML.length>200);await new Promise(r=>setTimeout(r,200))};
  const secs=()=>[...w.document.querySelectorAll('#sxl button span')].map(x=>x.textContent);
  const openSettings=async()=>{ev('go("settings")');await wait(()=>/Search settings/.test($('#m').innerHTML))};
  try{
