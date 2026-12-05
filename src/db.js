@@ -18,11 +18,26 @@ function tr(sql){let c=cache.get(sql);if(c)return c;let out='',n=0,q=null;
   if(ch==='?'){let j=i+1;while(/\d/.test(sql[j]||''))j++;if(j>i+1){out+='$'+sql.slice(i+1,j);i=j-1}else out+='$'+(++n);continue}
   out+=ch}
  c=out.replace(/\bLIKE\b/g,'ILIKE');if(cache.size>2000)cache.clear();cache.set(sql,c);return c}
-function sslFor(url,o){if(o.ssl!==undefined)return o.ssl;if(/sslmode=disable/.test(url)||process.env.PGSSL==='off')return false;try{const h=new URL(url).hostname;if(h==='localhost'||h==='127.0.0.1'||h==='::1')return false}catch(e){}return{rejectUnauthorized:false}}
-function cleanUrl(u){try{const x=new URL(u);x.searchParams.delete('pgbouncer');x.searchParams.delete('connection_limit');return x.toString()}catch(e){return u}}
+function sslFor(url,o){if(o.ssl!==undefined)return o.ssl;if(/sslmode=disable/.test(url)||process.env.PGSSL==='off')return false;try{const h=parseUrl(url).host;if(h==='localhost'||h==='127.0.0.1'||h==='::1')return false}catch(e){}return{rejectUnauthorized:false}}
+/* Tolerant connection-string parser. Accepts surrounding quotes/spaces (a common paste slip) and an UNENCODED password
+   containing @ # / ? : (the password is everything between the first ":" after the user and the LAST "@").
+   On failure it explains the shape problem WITHOUT printing the value (never leak the password). */
+function parseUrl(raw){
+ let u=String(raw||'').trim().replace(/^(["'`])(.*)\1$/s,'$2').trim();
+ const m=/^postgres(?:ql)?:\/\/([^:@\/]+):(.*)@([^@\/?#]+)(?:\/([^?#]*))?(?:\?(.*))?$/s.exec(u);
+ if(!m){
+  const hints=[];if(!/^postgres(ql)?:\/\//i.test(u))hints.push('must start with postgresql://');if(/\s/.test(u))hints.push('contains whitespace');
+  if(/^[a-z_]+=/i.test(u))hints.push('looks like NAME=value: paste only the value, not DATABASE_URL=');if(!/:[^@]*@/.test(u))hints.push('needs user:password@host');
+  throw new Error('DATABASE_URL is malformed ('+(hints.join('; ')||'unrecognised format')+'). Expected postgresql://USER:PASSWORD@HOST:PORT/DATABASE');
+ }
+ const dec=x=>{try{return decodeURIComponent(x)}catch(e){return x}};
+ let host=m[3],port=5432;const pm=/^(.*):(\d+)$/.exec(host);if(pm){host=pm[1];port=Number(pm[2])}
+ const pw=m[2];if(/^\[.*\]$/.test(pw))console.warn('[db] the password in DATABASE_URL is wrapped in [ ]: remove the brackets unless they are part of the real password');
+ return{host,port,user:dec(m[1]),password:dec(pw),database:dec(m[4]||'postgres'),query:m[5]||''};
+}
 function createDb(o={}){
  const url=o.url||process.env.DATABASE_URL;if(!url)throw new Error('DATABASE_URL is not set');
- const pool=new Pool({connectionString:cleanUrl(url),max:o.max||Number(process.env.PG_POOL_MAX)||(process.env.VERCEL?3:10),idleTimeoutMillis:o.idle||10000,connectionTimeoutMillis:15000,ssl:sslFor(url,o)});
+ const pool=new Pool({...(({host,port,user,password,database})=>({host,port,user,password,database}))(parseUrl(url)),max:o.max||Number(process.env.PG_POOL_MAX)||(process.env.VERCEL?3:10),idleTimeoutMillis:o.idle||10000,connectionTimeoutMillis:15000,ssl:sslFor(url,o)});
  pool.on('error',e=>console.error('[db] idle client error:',e.message));
  if(o.schema){const sc=o.schema.replace(/[^a-z0-9_]/gi,'');pool.on('connect',c=>{c.query('CREATE SCHEMA IF NOT EXISTS '+sc+'; SET search_path TO '+sc+',public')})} /* test isolation only: the Supabase pooler does not accept startup options */
  const cl=()=>{const s=als.getStore();return s?s.client:pool};
@@ -49,4 +64,4 @@ function createDb(o={}){
    return applied}finally{if(locked)await c.query('SELECT pg_advisory_unlock(727002)').catch(()=>{});c.release()}};
  return{pool,q,one,run,txn,setRole,exec,close,migrate,als,roleStore,tr};
 }
-module.exports={createDb,tr};
+module.exports={parseUrl,createDb,tr};
